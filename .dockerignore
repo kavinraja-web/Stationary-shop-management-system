@@ -1,0 +1,6 @@
+target/
+.git/
+.env
+config/db.properties
+docs/
+*.zip

@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StationeryPro — Smart RFID Web POS & Inventory</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-title">StationeryPro</div>
+        <div class="brand-sub">Web POS &amp; RFID Management</div>
+      </div>
+      <nav class="nav-list">
+        <button class="nav-btn active" data-tab="dashboard">Dashboard</button>
+        <button class="nav-btn" data-tab="pos">Sales &amp; RFID POS</button>
+        <button class="nav-btn" data-tab="products">Products &amp; RFID</button>
+        <button class="nav-btn" data-tab="stock">Stock &amp; History</button>
+        <button class="nav-btn" data-tab="reports">Invoices &amp; Reports</button>
+      </nav>
+      <div class="sidebar-footer">
+        <a id="openJavafxLink" class="jfx-link" href="/javafx/" target="_blank" rel="noopener">
+          Open JavaFX Desktop (noVNC)
+        </a>
+        <div class="api-note">Backend: Java REST API + MySQL</div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div>
+          <h1 id="pageTitle">Dashboard</h1>
+          <p id="pageSub" class="muted">Real-time MySQL inventory, sales, and net profit overview</p>
+        </div>
+        <div class="topbar-badges">
+          <span id="healthBadge" class="pill pill-warn">Connecting...</span>
+          <span id="shopBadge" class="pill pill-navy">Stationery Shop</span>
+        </div>
+      </header>
+
+      <div class="content">
+        <!-- DASHBOARD -->
+        <section id="tab-dashboard" class="tab-panel active">
+          <div class="kpi-grid">
+            <div class="kpi-card kpi-navy">
+              <div class="kpi-label">Total Products</div>
+              <div id="kpiProducts" class="kpi-value">0</div>
+              <div id="kpiLowStockSub" class="kpi-sub warn-text">0 low-stock</div>
+            </div>
+            <div class="kpi-card kpi-blue">
+              <div class="kpi-label">Today's Sales</div>
+              <div id="kpiTodaySales" class="kpi-value">0.00</div>
+              <div id="kpiTodayCountSub" class="kpi-sub">0 invoice(s) today</div>
+            </div>
+            <div class="kpi-card kpi-emerald">
+              <div class="kpi-label">Total Sales</div>
+              <div id="kpiTotalSales" class="kpi-value">0.00</div>
+              <div id="kpiTotalCountSub" class="kpi-sub">0 total invoice(s)</div>
+            </div>
+            <div class="kpi-card kpi-amber">
+              <div class="kpi-label">Total Revenue (Profit)</div>
+              <div id="kpiNetProfit" class="kpi-value">0.00</div>
+              <div id="kpiTodayProfitSub" class="kpi-sub ok-text">Selling - Purchase cost</div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <h2>Low-Stock Products</h2>
+                <button class="btn btn-sec btn-sm" onclick="loadDashboard()">Refresh</button>
+              </div>
+              <table>
+                <thead><tr><th>Product</th><th>Available</th><th>Min</th><th>Status</th></tr></thead>
+                <tbody id="dashLowStockBody"></tbody>
+              </table>
+            </div>
+            <div class="card">
+              <div class="card-head">
+                <h2>Best-Selling Products</h2>
+              </div>
+              <table>
+                <thead><tr><th>Product</th><th>Units</th><th>Sales</th><th>Profit</th></tr></thead>
+                <tbody id="dashBestBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- POS & RFID SCANNING -->
+        <section id="tab-pos" class="tab-panel">
+          <div class="pos-layout">
+            <div class="card">
+              <div class="card-head">
+                <h2>RFID Scan &amp; Product Search</h2>
+                <label class="toggle-inline">
+                  <input type="checkbox" id="livePollToggle" checked />
+                  Live Hardware Scan Polling
+                </label>
+              </div>
+              <div class="row-gap">
+                <input type="text" id="posRfidInput" placeholder="Scan or type RFID UID (e.g. 94 72 29 F4)" />
+                <button class="btn btn-navy" onclick="manualRfidScan()">Lookup / Add UID</button>
+              </div>
+              <div id="posBanner" class="banner banner-info">
+                <span>Ready. Tap an RFID tag or search products below.</span>
+                <button id="posRegisterBtn" class="btn btn-primary btn-sm hidden">Register This RFID Card</button>
+              </div>
+
+              <div class="details-box">
+                <div class="details-title">Last Scanned Product Details</div>
+                <div class="details-grid">
+                  <div><span class="lbl">RFID UID:</span> <strong id="detUid">-</strong></div>
+                  <div><span class="lbl">Product ID:</span> <strong id="detId">-</strong></div>
+                  <div><span class="lbl">Stock:</span> <strong id="detStock">-</strong></div>
+                  <div><span class="lbl">Name:</span> <strong id="detName">Waiting for scan...</strong></div>
+                  <div><span class="lbl">Category:</span> <strong id="detCat">-</strong></div>
+                  <div><span class="lbl">Brand:</span> <strong id="detBrand">-</strong></div>
+                  <div><span class="lbl">Selling Price:</span> <strong id="detSell" class="ok-text">-</strong></div>
+                  <div><span class="lbl">Purchase Price:</span> <strong id="detBuy">-</strong></div>
+                  <div><span class="lbl">Min Stock:</span> <strong id="detMin">-</strong></div>
+                </div>
+                <div class="details-desc"><span class="lbl">Description:</span> <span id="detDesc">-</span></div>
+              </div>
+
+              <div class="row-gap" style="margin-top:10px;">
+                <input type="text" id="posSearchInput" placeholder="Search catalog by name, brand, category, or UID..." />
+                <button class="btn btn-sec" onclick="searchPosCatalog()">Search</button>
+              </div>
+              <table>
+                <thead><tr><th>ID</th><th>Product</th><th>Brand</th><th>Price</th><th>Stock</th><th>RFID UID</th><th></th></tr></thead>
+                <tbody id="posCatalogBody"></tbody>
+              </table>
+            </div>
+
+            <div class="card">
+              <h2>Billing Cart</h2>
+              <table>
+                <thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Total</th><th></th></tr></thead>
+                <tbody id="cartBody"></tbody>
+              </table>
+              <div class="form-grid" style="margin-top:12px;">
+                <label>Customer <input type="text" id="cartCustomer" value="Walk-in Customer" /></label>
+                <label>Payment
+                  <select id="cartPayment">
+                    <option>Cash</option><option>UPI</option><option>Card</option><option>Bank Transfer</option>
+                  </select>
+                </label>
+                <label>Discount <input type="number" id="cartDiscount" value="0" min="0" step="0.01" /></label>
+              </div>
+              <div class="totals-box">
+                <div><span>Subtotal</span><strong id="cartSubtotal">0.00</strong></div>
+                <div><span>Grand Total</span><strong id="cartTotal" class="grand-total">0.00</strong></div>
+              </div>
+              <div class="row-gap" style="margin-top:10px;">
+                <button class="btn btn-sec" onclick="clearCart()">Clear</button>
+                <button class="btn btn-success" style="flex:1" onclick="checkoutCart()">Complete Sale &amp; Generate Invoice</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PRODUCTS & RFID -->
+        <section id="tab-products" class="tab-panel">
+          <div class="grid-form-table">
+            <div class="card">
+              <div class="card-head">
+                <h2 id="prodFormTitle">Register / Edit Product</h2>
+                <button class="btn btn-sec btn-sm" onclick="resetProductForm()">New</button>
+              </div>
+              <form id="productForm" onsubmit="saveProduct(event)">
+                <input type="hidden" id="prodId" />
+                <div class="form-stack">
+                  <label>Product Name * <input type="text" id="prodName" required /></label>
+                  <div class="grid-2">
+                    <label>Category * <input type="text" id="prodCat" required /></label>
+                    <label>Brand <input type="text" id="prodBrand" placeholder="e.g. Classmate" /></label>
+                  </div>
+                  <div class="grid-2">
+                    <label>Purchase Price * <input type="number" id="prodBuy" step="0.01" min="0" required /></label>
+                    <label>Selling Price * <input type="number" id="prodSell" step="0.01" min="0" required /></label>
+                  </div>
+                  <div class="grid-2">
+                    <label>Available Stock * <input type="number" id="prodQty" min="0" value="0" required /></label>
+                    <label>Minimum Stock * <input type="number" id="prodMin" min="0" value="10" required /></label>
+                  </div>
+                  <label>RFID UID (Unique)
+                    <div class="row-gap">
+                      <input type="text" id="prodRfid" placeholder="Tap RFID tag or enter UID (e.g. C169EE66)" />
+                      <button type="button" class="btn btn-navy btn-sm" onclick="fillLatestScannedUid()">Use Last Scan</button>
+                    </div>
+                  </label>
+                  <label>Description <textarea id="prodDesc" rows="2"></textarea></label>
+                  <div id="prodFormMsg" class="muted"></div>
+                  <button type="submit" class="btn btn-primary">Save Product to MySQL</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2>Registered Products</h2>
+                <div class="row-gap">
+                  <input type="text" id="prodSearchInput" placeholder="Search products or RFID UID..." />
+                  <button class="btn btn-navy btn-sm" onclick="loadProducts()">Search</button>
+                </div>
+              </div>
+              <table>
+                <thead><tr><th>ID</th><th>Name</th><th>Brand</th><th>Category</th><th>Buy / Sell</th><th>Stock</th><th>RFID UID</th><th>Actions</th></tr></thead>
+                <tbody id="productsBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- STOCK & HISTORY -->
+        <section id="tab-stock" class="tab-panel">
+          <div class="card">
+            <div class="card-head">
+              <h2>Current Inventory &amp; Stock Control</h2>
+              <button class="btn btn-sec btn-sm" onclick="loadStock()">Refresh</button>
+            </div>
+            <table>
+              <thead><tr><th>ID</th><th>Product</th><th>Brand</th><th>Available</th><th>Min Stock</th><th>Status</th><th>Quick Actions</th></tr></thead>
+              <tbody id="stockBody"></tbody>
+            </table>
+          </div>
+          <div class="card" style="margin-top:16px;">
+            <div class="card-head">
+              <h2 id="stockHistTitle">Stock Movement History</h2>
+              <button class="btn btn-sec btn-sm" onclick="loadStockHistory(null)">Show All</button>
+            </div>
+            <table>
+              <thead><tr><th>Time</th><th>Product</th><th>Type</th><th>Change</th><th>Prev &rarr; New</th><th>Ref / Notes</th></tr></thead>
+              <tbody id="stockHistoryBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- INVOICES & REPORTS -->
+        <section id="tab-reports" class="tab-panel">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <h2>Daily Sales &amp; Net Profit</h2>
+                <button class="btn btn-sec btn-sm" onclick="loadReports()">Refresh</button>
+              </div>
+              <table>
+                <thead><tr><th>Date</th><th>Invoices</th><th>Gross Sales</th><th>Net Profit</th></tr></thead>
+                <tbody id="dailyReportBody"></tbody>
+              </table>
+            </div>
+            <div class="card">
+              <div class="card-head">
+                <h2>Monthly Sales &amp; Net Profit</h2>
+              </div>
+              <table>
+                <thead><tr><th>Month</th><th>Invoices</th><th>Gross Sales</th><th>Net Profit</th></tr></thead>
+                <tbody id="monthlyReportBody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card" style="margin-top:16px;">
+            <div class="card-head">
+              <h2>Billing History (Completed Invoices)</h2>
+            </div>
+            <table>
+              <thead><tr><th>Invoice #</th><th>Date</th><th>Customer</th><th>Payment</th><th>Subtotal</th><th>Discount</th><th>Total</th><th></th></tr></thead>
+              <tbody id="salesHistoryBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Invoice Modal -->
+  <div id="invoiceModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="card-head">
+        <h2>Invoice Receipt</h2>
+        <button class="btn btn-sec btn-sm" onclick="closeInvoiceModal()">Close</button>
+      </div>
+      <pre id="invoicePreview" class="invoice-pre"></pre>
+      <div class="row-gap" style="margin-top:10px; justify-content:flex-end;">
+        <button class="btn btn-primary" onclick="window.print()">Print Invoice</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+# Maven & Eclipse
+target/
+.classpath
+.project
+.settings/
+*.iml
+.idea/
+
+# Environment & local credentials
+.env
+config/db.properties
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,45 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: stationery-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-stationery_shop}
+      MYSQL_USER: ${MYSQL_USER:-stationery_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-change_me_app_password}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-change_me_root_password}
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: stationery-app
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_HOST: ${APP_DB_HOST:-mysql}
+      DB_PORT: ${APP_DB_PORT:-3306}
+      WEB_PORT: "8085"
+    ports:
+      - "8080:8080"
+      - "8085:8085"
+      - "6080:6080"
+    volumes:
+      - ./config/db.properties:/app/config/db.properties:ro
+
+volumes:
+  mysql_data:
+    driver: local

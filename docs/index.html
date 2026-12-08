@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StationeryPro — Dockerized JavaFX & RFID POS Portal</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <nav class="nav">
+    <div class="container nav-inner">
+      <strong style="color:#fff;margin-right:auto;">StationeryPro</strong>
+      <a href="#live-app">Live App (Docker)</a>
+      <a href="#features">Features</a>
+      <a href="#architecture">Architecture</a>
+      <a href="#deploy">Docker &amp; Tunnel Guide</a>
+    </div>
+  </nav>
+
+  <header>
+    <div class="container">
+      <span class="badge">Java 21 &bull; JavaFX 21 &bull; ESP32 + RC522 RFID &bull; MySQL 8.4 &bull; Docker + noVNC</span>
+      <h1>Stationery Shop Management System</h1>
+      <p style="max-width: 780px; color: #dbeafe; margin: 0;">
+        Docker-deployed JavaFX 21 desktop POS &amp; embedded Java REST Web Interface with real-time
+        ESP32 + RC522 RFID card scanning, MySQL 8.4 ACID transactions, and automatic net profit calculation.
+      </p>
+
+      <div class="launcher-bar">
+        <label for="backendUrlInput" class="launcher-label">Docker Server / Tunnel URL:</label>
+        <input id="backendUrlInput" type="url" placeholder="https://your-tunnel.trycloudflare.com or http://localhost:8080" />
+        <button id="connectBtn" class="btn btn-primary" type="button">Connect</button>
+        <a id="openJavafxBtn" class="btn btn-success" href="#" target="_blank" rel="noopener">Open JavaFX Window</a>
+        <a id="openWebBtn" class="btn btn-outline" href="#" target="_blank" rel="noopener">Open Web POS</a>
+        <span id="statusPill" class="status-pill status-warn">Checking...</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="live-app">
+      <div class="section-head">
+        <h2>Live Docker Application</h2>
+        <div class="view-tabs">
+          <button class="tab-btn active" data-mode="javafx" type="button">JavaFX Desktop (Docker noVNC)</button>
+          <button class="tab-btn" data-mode="web" type="button">Web POS &amp; Reports</button>
+        </div>
+      </div>
+
+      <div class="card frame-card">
+        <div id="offlineNotice" class="notice hidden">
+          <strong>Docker backend is not reachable at <code id="offlineUrlText"></code>.</strong>
+          <ol style="margin:8px 0 0 18px;">
+            <li>Start the Docker stack locally: <code>docker compose up -d --build --no-deps app</code></li>
+            <li>Expose port <code>8080</code> via Cloudflare Tunnel: <code>cloudflared tunnel --url http://localhost:8080</code></li>
+            <li>Paste the <code>https://*.trycloudflare.com</code> URL above (or append <code>?backend=https://...</code> to this GitHub Pages URL) and click <strong>Connect</strong>.</li>
+          </ol>
+        </div>
+        <iframe id="appFrame" title="StationeryPro Docker Application" src="about:blank" allowfullscreen></iframe>
+      </div>
+    </section>
+
+    <section id="features">
+      <h2>System Modules</h2>
+      <div class="grid-3">
+        <div class="card">
+          <h3>1. Live Dashboard</h3>
+          <p>Displays Total Products, Today's Sales, Total Sales, Low-Stock alerts, and <strong>Net Revenue (Profit = Selling - Purchase)</strong> with a daily chart.</p>
+        </div>
+        <div class="card">
+          <h3>2. ESP32 + RC522 RFID Scanning</h3>
+          <p>Reads real RFID tag UIDs over USB Serial (<code>jSerialComm</code>) or HTTP bridge, normalizes formats (e.g. <code>94 72 29 F4</code>), and blocks duplicate registrations.</p>
+        </div>
+        <div class="card">
+          <h3>3. Product &amp; RFID Registration</h3>
+          <p>Stores ID, Name, Category, Brand, Purchase Price, Selling Price, Stock, Min Stock, Description, and unique RFID UID with 1-tap registration.</p>
+        </div>
+        <div class="card">
+          <h3>4. POS Billing &amp; Stock Control</h3>
+          <p>Auto-adds scanned items to the billing cart, prevents exceeding stock, prints/saves invoices, and updates MySQL inventory atomically.</p>
+        </div>
+        <div class="card">
+          <h3>5. Java REST API &amp; Web UI</h3>
+          <p>Embedded Java <code>HttpServer</code> exposes REST endpoints and serves the web interface backed by the exact same MySQL database and services.</p>
+        </div>
+        <div class="card">
+          <h3>6. Dockerized JavaFX (noVNC)</h3>
+          <p>Containerizes Java 21 + JavaFX 21 with <code>Xvfb</code>, <code>x11vnc</code>, <code>noVNC</code>, and <code>nginx</code> so the real JavaFX GUI runs directly in a browser.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="architecture">
+      <h2>Deployment Architecture</h2>
+      <div class="card">
+        <p>
+          GitHub Pages hosts this static portal at <code>https://&lt;your-github-username&gt;.github.io</code>.
+          The live JavaFX 21 desktop application, embedded REST API + Web POS, and MySQL 8.4 database run inside
+          Docker containers (<code>stationery-app</code> + <code>stationery-mysql</code>), bridged safely via an HTTPS tunnel
+          or cloud host:
+        </p>
+        <pre>Browser (&lt;yourregno&gt;.github.io)
+   |--&gt; HTTPS Tunnel / Cloud Host (port 8080)
+          |-- /javafx/  --&gt; Docker Container: Xvfb + x11vnc + noVNC --&gt; Live JavaFX 21 Desktop GUI
+          |-- / &amp; /api/ --&gt; Docker Container: Java WebApiServer (8085) + Web POS Frontend
+          '-- JDBC (3306) --&gt; Docker Container: MySQL 8.4 (stationery_shop)</pre>
+      </div>
+    </section>
+
+    <section id="deploy">
+      <h2>Quick Start: Docker + Tunnel + GitHub Pages</h2>
+      <div class="card">
+        <h3>1. Start Dockerized App &amp; MySQL</h3>
+        <pre>cd StationeryShopManagement
+docker compose up -d --build</pre>
+        <h3>2. Expose with Cloudflare Quick Tunnel</h3>
+        <pre>cloudflared tunnel --url http://localhost:8080</pre>
+        <h3>3. Connect Physical ESP32 (COM3) to Docker (Optional on Windows)</h3>
+        <pre>.\tools\rfid-usb-bridge.ps1 -Port COM3 -Baud 9600</pre>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Stationery Shop Management System &bull; Java 21 &bull; JavaFX 21 &bull; MySQL 8.4 &bull; Docker + noVNC</p>
+  </footer>
+
+  <script>
+    // Optional: set a hardcoded tunnel/cloud URL below before pushing to GitHub Pages
+    const DEFAULT_BACKEND_URL = "";
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const input = document.getElementById("backendUrlInput");
+    const appFrame = document.getElementById("appFrame");
+    const offlineNotice = document.getElementById("offlineNotice");
+    const offlineUrlText = document.getElementById("offlineUrlText");
+    const statusPill = document.getElementById("statusPill");
+    const openJavafxBtn = document.getElementById("openJavafxBtn");
+    const openWebBtn = document.getElementById("openWebBtn");
+
+    let activeMode = urlParams.get("view") === "web" ? "web" : "javafx";
+    let backendUrl = (
+      urlParams.get("backend") ||
+      DEFAULT_BACKEND_URL ||
+      localStorage.getItem("stationery_backend_url") ||
+      "http://localhost:8080"
+    ).replace(/\/$/, "");
+
+    input.value = backendUrl;
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.mode === activeMode);
+      btn.addEventListener("click", () => {
+        activeMode = btn.dataset.mode;
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.mode === activeMode));
+        refreshFrame();
+      });
+    });
+
+    function refreshFrame() {
+      const target = activeMode === "javafx" ? `${backendUrl}/javafx/` : `${backendUrl}/`;
+      openJavafxBtn.href = `${backendUrl}/javafx/`;
+      openWebBtn.href = `${backendUrl}/`;
+      appFrame.src = target;
+      checkHealth();
+    }
+
+    async function checkHealth() {
+      statusPill.className = "status-pill status-warn";
+      statusPill.textContent = "Checking...";
+      offlineNotice.classList.add("hidden");
+      try {
+        const res = await fetch(`${backendUrl}/api/health`, { mode: "cors" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        statusPill.className = "status-pill status-ok";
+        statusPill.textContent = data.databaseConnected
+          ? "Docker Online | MySQL OK"
+          : "Docker Online (Check MySQL)";
+      } catch (err) {
+        statusPill.className = "status-pill status-err";
+        statusPill.textContent = "Docker Unreachable";
+        offlineUrlText.textContent = backendUrl;
+        offlineNotice.classList.remove("hidden");
+      }
+    }
+
+    document.getElementById("connectBtn").addEventListener("click", () => {
+      const cleaned = input.value.trim().replace(/\/$/, "");
+      if (!cleaned) return;
+      backendUrl = cleaned;
+      localStorage.setItem("stationery_backend_url", backendUrl);
+      refreshFrame();
+    });
+
+    refreshFrame();
+  </script>
+</body>
+</html>
